@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    {
+      "id": "node1",
+      "$type:": "event",
+      "data": {
+
+      }
+    },
+    {
+      "id": "node2",
+      "$type": "map"
+    }
+  ]
+}
