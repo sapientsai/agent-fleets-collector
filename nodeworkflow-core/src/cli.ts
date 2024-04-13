@@ -1,7 +1,9 @@
 import * as repl from "node:repl"
-import { helloWorld } from "./index"
+
 import Docker from "dockerode"
+
 import { buildImage } from "./build"
+import { helloWorld } from "./index"
 import { Directory } from "./os/Directory"
 
 // Initialize Dockerode
@@ -29,7 +31,7 @@ const createAndStartContainer = async () => {
 const pwd = Directory()
 const replServer = repl.start("-> ")
 replServer.context.thingYouWantToBeLocal = { abc: 123 }
-replServer.context.helloWorld = helloWorld
+replServer.context.hello = helloWorld
 replServer.context.build = buildImage
 replServer.context.ls = pwd.listFiles
 replServer.context.cd = pwd.changeDirectory
