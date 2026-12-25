@@ -19,8 +19,8 @@ describe("the package", () => {
     const others = asked.filter((name) => !/^(?:node:|\.\/)/.test(name))
     expect([...new Set(others)].toSorted()).toEqual(["functype", "functype-log"])
   })
-  it("is agent-fleets on npm", () => {
-    expect(pkg.name).toBe("agent-fleets")
+  it("is fleet-collector on npm", () => {
+    expect(pkg.name).toBe("fleet-collector")
   })
   it("puts the collector's name, which is not npm's, and its own version in each reading", () => {
     expect(COLLECTOR).toEqual({ name: "agent-fleets-collector", version: pkg.version })
