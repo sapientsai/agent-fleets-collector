@@ -21,8 +21,38 @@ npx agent-fleets-collector validate box-a.json   # say whether a file is good
 | `--host <name>` | The machine's name in the file. Left out, it is its own name, in small letters |
 
 - **Give `--host` when the machine's own name ends in `.local` or `.localdomain`,** as a Mac's often does. A warning on stderr says so.
+- **`units --systemd` or `units --launchd`** prints a file that keeps it running. See "Keep it running" below.
 - **Exit code:** 0 when it went well, 1 when `validate` refuses a file, 2 when something is wrong with the command.
 - **The file is for its owner alone** (mode 600), and is swapped in whole, so nobody reads half of one. Keep those rights when you copy it: `rsync -p` does.
+
+## Keep it running
+
+`fleet-collect units` prints a file that runs `collect --watch` when you log in, and starts it again if it fails. It prints, and no more: saving the file and starting it are up to you. Install the package first, because a copy that `npx` fetched can be removed at any time. Do this as yourself, without `sudo`, on the machine that it is for.
+
+Linux, with systemd:
+
+```bash
+npm install -g agent-fleets-collector
+mkdir -p ~/.config/systemd/user
+fleet-collect units --systemd --host box-a > ~/.config/systemd/user/fleet-collect.service
+systemctl --user daemon-reload && systemctl --user enable --now fleet-collect.service
+loginctl enable-linger   # keep it running while you are logged out
+```
+
+macOS, with launchd:
+
+```bash
+npm install -g agent-fleets-collector
+mkdir -p ~/Library/LaunchAgents
+fleet-collect units --launchd --host box-a > ~/Library/LaunchAgents/io.github.sapientsai.agent-fleets-collector.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.sapientsai.agent-fleets-collector.plist
+```
+
+- **`--host` and `--out` go into the file.** A path in it can't have a double quote, a backslash or a control character.
+- **The file names Node and this program by their full paths.** Make it again after you update or move either.
+- **It sets no `PATH`,** because every program that it runs has a full path.
+- **On a Mac it runs while you are logged in,** and its warnings go to `~/Library/Logs/agent-fleets-collector.log`. On Linux, read them with `journalctl --user -u fleet-collect.service`.
+- **To stop it for good,** run `systemctl --user disable --now fleet-collect.service`, or `launchctl bootout gui/$(id -u)/io.github.sapientsai.agent-fleets-collector`. Then delete the file.
 
 ## What it reads
 
