@@ -4,7 +4,7 @@ This file guides coding agents, and people, who work in this repository.
 
 ## What this is
 
-`agent-fleets-collector` writes one machine's hardware to a small JSON file, and checks such files. Its command is `fleet-collect`. README.md describes the commands and the file.
+`agent-fleets-collector` writes one machine's hardware to a small JSON file, and checks such files. Its command is `fleet-collect`. On npm it is `agent-fleets` (`npm i -g agent-fleets`), but `collector.name` in each reading stays `agent-fleets-collector`. README.md describes the commands and the file.
 
 - `src/cli.ts` is the three commands, `collect`, `validate` and `units`. `src/index.ts` is what other programs may import.
 - `src/host-reading.ts` is the file format and its rules, as pure functions. `src/host-file.ts` opens a file, with the checks on its size and rights.

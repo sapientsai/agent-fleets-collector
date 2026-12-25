@@ -1,5 +1,5 @@
 {
-  "name": "agent-fleets-collector",
+  "name": "agent-fleets",
   "version": "0.1.0",
   "description": "Writes one machine's hardware (processor, memory, disk, graphics cards) to a small JSON file, and checks such files.",
   "keywords": [
@@ -26,8 +26,7 @@
     "url": "git+https://github.com/sapientsai/agent-fleets-collector.git"
   },
   "bin": {
-    "fleet-collect": "dist/cli.js",
-    "agent-fleets-collector": "dist/cli.js"
+    "fleet-collect": "dist/cli.js"
   },
   "scripts": {
     "validate": "ts-builds validate",

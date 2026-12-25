@@ -6,13 +6,15 @@ It opens no port, sends nothing and runs no shell. A dashboard, called a **board
 
 ## Use
 
-It needs Node 24 or later. Once installed, the command is `fleet-collect`, and `agent-fleets-collector` does the same.
+On npm it is `agent-fleets`. Today that package holds this collector, and nothing else.
+
+It needs Node 24 or later. Install it with `npm i -g agent-fleets`, and the command is `fleet-collect`. Or run it once with `npx`:
 
 ```bash
-npx agent-fleets-collector collect --dry-run     # print this machine's reading, and write nothing
-npx agent-fleets-collector collect               # write it once
-npx agent-fleets-collector collect --watch       # write it every 10 seconds, until stopped
-npx agent-fleets-collector validate box-a.json   # say whether a file is good
+npx agent-fleets collect --dry-run     # print this machine's reading, and write nothing
+npx agent-fleets collect               # write it once
+npx agent-fleets collect --watch       # write it every 10 seconds, until stopped
+npx agent-fleets validate box-a.json   # say whether a file is good
 ```
 
 | Option          | What it does                                                                   |
@@ -32,7 +34,7 @@ npx agent-fleets-collector validate box-a.json   # say whether a file is good
 Linux, with systemd:
 
 ```bash
-npm install -g agent-fleets-collector
+npm i -g agent-fleets
 mkdir -p ~/.config/systemd/user
 fleet-collect units --systemd --host box-a > ~/.config/systemd/user/fleet-collect.service
 systemctl --user daemon-reload && systemctl --user enable --now fleet-collect.service
@@ -42,7 +44,7 @@ loginctl enable-linger   # keep it running while you are logged out
 macOS, with launchd:
 
 ```bash
-npm install -g agent-fleets-collector
+npm i -g agent-fleets
 mkdir -p ~/Library/LaunchAgents
 fleet-collect units --launchd --host box-a > ~/Library/LaunchAgents/io.github.sapientsai.agent-fleets-collector.plist
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.sapientsai.agent-fleets-collector.plist
@@ -112,7 +114,7 @@ Programs are run by their full paths, never through `PATH`.
 ```ts
 import { readFileSync } from "node:fs"
 
-import { hostReadingIn } from "agent-fleets-collector"
+import { hostReadingIn } from "agent-fleets"
 
 const reading = hostReadingIn(JSON.parse(readFileSync("box-a.json", "utf8")), "box-a", Date.now())
 reading.fold(
