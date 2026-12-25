@@ -28,7 +28,7 @@ jobs:
       # npm lists a version before its file is there, so a publish that went well is no proof.
       - name: Check that the published file can be downloaded
         run: |
-          url="https://registry.npmjs.org/agent-fleets/-/agent-fleets-${GITHUB_REF_NAME#v}.tgz"
+          url="https://registry.npmjs.org/fleet-collector/-/fleet-collector-${GITHUB_REF_NAME#v}.tgz"
           for i in $(seq 20); do curl -fsIL "$url" > /dev/null && exit 0; sleep 15; done
           echo "not there after 5 minutes: $url"; exit 1
       - uses: softprops/action-gh-release@v1

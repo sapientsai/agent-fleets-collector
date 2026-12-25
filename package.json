@@ -1,5 +1,5 @@
 {
-  "name": "agent-fleets",
+  "name": "fleet-collector",
   "version": "0.1.0",
   "description": "Writes one machine's hardware (processor, memory, disk, graphics cards) to a small JSON file, and checks such files.",
   "keywords": [
