@@ -1,0 +1,98 @@
+# agent-fleets-collector
+
+Writes one machine's hardware to a small JSON file: its processor, memory, disk and NVIDIA graphics cards, and how busy they are. It also checks such files.
+
+It opens no port, sends nothing and runs no shell. A dashboard, called a **board** below, can then read one file for each machine. Bringing the files to it is up to you, with `rsync` or a synced folder.
+
+## Use
+
+It needs Node 24 or later. Once installed, the command is `fleet-collect`, and `agent-fleets-collector` does the same.
+
+```bash
+npx agent-fleets-collector collect --dry-run     # print this machine's reading, and write nothing
+npx agent-fleets-collector collect               # write it once
+npx agent-fleets-collector collect --watch       # write it every 10 seconds, until stopped
+npx agent-fleets-collector validate box-a.json   # say whether a file is good
+```
+
+| Option          | What it does                                                                   |
+| --------------- | ------------------------------------------------------------------------------ |
+| `--out <file>`  | Where to write. Left out, it is `~/.local/state/fleet/hosts/<host>.json`       |
+| `--host <name>` | The machine's name in the file. Left out, it is its own name, in small letters |
+
+- **Give `--host` when the machine's own name ends in `.local` or `.localdomain`,** as a Mac's often does. A warning on stderr says so.
+- **Exit code:** 0 when it went well, 1 when `validate` refuses a file, 2 when something is wrong with the command.
+- **The file is for its owner alone** (mode 600), and is swapped in whole, so nobody reads half of one. Keep those rights when you copy it: `rsync -p` does.
+
+## What it reads
+
+| System | From                                                              | Graphics cards |
+| ------ | ----------------------------------------------------------------- | -------------- |
+| Linux  | `/proc`, `/sys` and the size of the filesystem that `/` is on     | `nvidia-smi`   |
+| macOS  | `sysctl`, `vm_stat`, `df`, and Node's own count of processor time | Not read       |
+| Others | Nothing. Each part is null, with the reason                       | Not read       |
+
+Programs are run by their full paths, never through `PATH`.
+
+- **How busy the processor is takes two counts,** half a second apart, so one reading takes a little longer than that.
+- **Memory in use** is what isn't available, so caches that can be given back don't count.
+- **On many ARM boards the processor's `model` is the name of the board,** because Linux gives no processor name there.
+- **A guest is known by its kernel's name (WSL) or by a processor flag (other virtual machines on x86).** A container, or a virtual machine on ARM Linux, is taken for a physical machine.
+- **Tried on** x86 and ARM Linux and a Mac with an Apple processor. Nobody has tried it on a Mac with an Intel processor.
+
+## The file, version 1
+
+```json
+{
+  "hostReadingVersion": 1,
+  "host": "box-a",
+  "at": 1798000000000,
+  "collector": { "name": "agent-fleets-collector", "version": "0.1.0", "platform": "linux" },
+  "guest": false,
+  "cpu": {
+    "threads": 16,
+    "cores": 8,
+    "model": "Acme Press 9000",
+    "clockMhz": 4200,
+    "clockBasis": "max",
+    "busyPercent": 12.5,
+    "busyAt": 1798000000000
+  },
+  "ram": { "usedBytes": 6000000000, "totalBytes": 16000000000 },
+  "disk": { "usedBytes": 0, "totalBytes": 500000000000 },
+  "gpu": {
+    "devices": [
+      { "name": "Acme Loom 70", "memoryTotalBytes": 17179869184, "memoryUsedBytes": 4294967296, "busyPercent": null }
+    ]
+  },
+  "missing": { "gpu.0.busyPercent": "the driver doesn't give it" }
+}
+```
+
+- **Every key must be there, and no other.** `guest`, `cpu`, `ram`, `disk`, `gpu`, all in `cpu` but `threads`, and all in a card may be null. Each null has its reason in `missing`, such as `"cpu.model"`.
+- **Times** are milliseconds since 1970, UTC. `at` may be at most 5 minutes ahead of the reader's clock.
+- **`clockBasis`** is `max` for the top speed, and `reported` for what the system says of it, which can be the speed just then.
+- **A text** has 1 to 128 characters and no slash. A reason may have 200.
+- **A file is taken whole or refused whole.** It must be a regular file named `<host>.json`, of at most 64 KB, that belongs to the reader and that nobody else has rights to.
+
+**Any program may write or read one.** The golden files say what is taken and what is refused, and they come with the package, in `test/fixtures/host-reading/`.
+
+## From code
+
+```ts
+import { readFileSync } from "node:fs"
+
+import { hostReadingIn } from "agent-fleets-collector"
+
+const reading = hostReadingIn(JSON.parse(readFileSync("box-a.json", "utf8")), "box-a", Date.now())
+reading.fold(
+  (why) => console.error(why.message),
+  (r) => console.log(r.cpu?.threads),
+)
+```
+
+It gives an `Either` from [functype](https://github.com/jordanburke/functype). `readReadingFile` opens a file with the checks on its size and rights.
+
+## License
+
+MIT

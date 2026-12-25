@@ -1,0 +1,22 @@
+{
+  "hostReadingVersion": 1,
+  "host": "box-d",
+  "at": 1798000000000,
+  "collector": {
+    "name": "fleet-collect",
+    "version": "0.1.0",
+    "platform": "plan9"
+  },
+  "guest": null,
+  "cpu": null,
+  "ram": null,
+  "disk": null,
+  "gpu": null,
+  "missing": {
+    "gpu": "nobody looked",
+    "guest": "hardware is read on Linux only, and this is plan9",
+    "cpu": "hardware is read on Linux only, and this is plan9",
+    "ram": "hardware is read on Linux only, and this is plan9",
+    "disk": "hardware is read on Linux only, and this is plan9"
+  }
+}

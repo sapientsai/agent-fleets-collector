@@ -1,0 +1,48 @@
+{
+  "hostReadingVersion": 1,
+  "host": "box-e",
+  "at": 1798000000000,
+  "collector": {
+    "name": "fleet-collect",
+    "version": "0.1.0",
+    "platform": "linux"
+  },
+  "guest": false,
+  "cpu": {
+    "threads": 16,
+    "cores": 8,
+    "model": "Acme Press 9000",
+    "clockMhz": 4200,
+    "clockBasis": "max",
+    "busyPercent": 12.5,
+    "busyAt": 1798000000000
+  },
+  "ram": {
+    "usedBytes": 6000000000,
+    "totalBytes": 16000000000
+  },
+  "disk": {
+    "usedBytes": 0,
+    "totalBytes": 500000000000
+  },
+  "gpu": {
+    "devices": [
+      {
+        "name": "Acme Loom 70",
+        "memoryTotalBytes": 17179869184,
+        "memoryUsedBytes": 4294967296,
+        "busyPercent": 7
+      },
+      {
+        "name": null,
+        "memoryTotalBytes": 17179869184,
+        "memoryUsedBytes": 0,
+        "busyPercent": null
+      }
+    ]
+  },
+  "missing": {
+    "gpu.1.name": "its name can't be told in a reading",
+    "gpu.1.busyPercent": "the driver doesn't give it"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "hostReadingVersion": 1,
+  "host": "box-a",
+  "at": 1798000000000,
+  "collector": {
+    "name": "fleet-collect",
+    "version": "0.1.0",
+    "platform": "linux"
+  },
+  "guest": false,
+  "cpu": {
+    "threads": 16,
+    "cores": 8,
+    "model": "Acme Press 9000",
+    "clockMhz": 4200,
+    "clockBasis": "max",
+    "busyPercent": 12.5,
+    "busyAt": 1798000000000
+  },
+  "ram": null,
+  "disk": {
+    "usedBytes": 0,
+    "totalBytes": 500000000000
+  },
+  "gpu": null,
+  "missing": {
+    "gpu": "nobody looked"
+  }
+}

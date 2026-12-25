@@ -1,0 +1,38 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write # npm trusted publishing, so there is no token to keep
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.0
+      # An exact version: npm comes with Node, and some versions of npm can't publish this way.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          registry-url: "https://registry.npmjs.org"
+      - run: pnpm install --frozen-lockfile
+      # Checks without fixing, so what is published is what was tagged.
+      - run: pnpm run ci
+      - run: npm pack --dry-run
+      - run: npm publish --provenance --access public
+      # npm lists a version before its file is there, so a publish that went well is no proof.
+      - name: Check that the published file can be downloaded
+        run: |
+          url="https://registry.npmjs.org/agent-fleets-collector/-/agent-fleets-collector-${GITHUB_REF_NAME#v}.tgz"
+          for i in $(seq 20); do curl -fsIL "$url" > /dev/null && exit 0; sleep 15; done
+          echo "not there after 5 minutes: $url"; exit 1
+      - uses: softprops/action-gh-release@v1
+        with:
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
