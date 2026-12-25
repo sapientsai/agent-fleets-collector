@@ -19,11 +19,14 @@ describe("the package", () => {
     const others = asked.filter((name) => !/^(?:node:|\.\/)/.test(name))
     expect([...new Set(others)].toSorted()).toEqual(["functype", "functype-log"])
   })
-  it("puts its own name and version in each reading, and a reading can hold that name", () => {
-    expect(COLLECTOR).toEqual({ name: pkg.name, version: pkg.version })
+  it("is agent-fleets on npm", () => {
+    expect(pkg.name).toBe("agent-fleets")
+  })
+  it("puts the collector's name, which is not npm's, and its own version in each reading", () => {
+    expect(COLLECTOR).toEqual({ name: "agent-fleets-collector", version: pkg.version })
     expect(COLLECTOR.name).not.toContain("/")
   })
-  it("answers to its own name too, so that npx finds it", () => {
-    expect(pkg.bin).toEqual({ "fleet-collect": "dist/cli.js", "agent-fleets-collector": "dist/cli.js" })
+  it("has one command and no other, so that npx finds it by the package's name", () => {
+    expect(pkg.bin).toEqual({ "fleet-collect": "dist/cli.js" })
   })
 })
