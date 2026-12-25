@@ -41,3 +41,15 @@ jobs:
       - run: pnpm run ci
       # What was built, on this machine itself.
       - run: node dist/cli.js collect --dry-run --host box-a
+      # The printed files, checked by the systems that would run them.
+      - name: Check the launchd file with plutil
+        if: runner.os == 'macOS'
+        run: |
+          node dist/cli.js units --launchd --host box-a > "$RUNNER_TEMP/fleet-collect.plist"
+          plutil -lint "$RUNNER_TEMP/fleet-collect.plist"
+      - name: Check the systemd file with systemd-analyze
+        if: runner.os == 'Linux'
+        run: |
+          command -v systemd-analyze || { echo "::notice::skipped, because there is no systemd-analyze here"; exit 0; }
+          node dist/cli.js units --systemd --host box-a > "$RUNNER_TEMP/fleet-collect.service"
+          XDG_RUNTIME_DIR="$(mktemp -d)" systemd-analyze verify --user "$RUNNER_TEMP/fleet-collect.service"

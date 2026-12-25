@@ -6,9 +6,10 @@ This file guides coding agents, and people, who work in this repository.
 
 `agent-fleets-collector` writes one machine's hardware to a small JSON file, and checks such files. Its command is `fleet-collect`. README.md describes the commands and the file.
 
-- `src/cli.ts` is the two commands, `collect` and `validate`. `src/index.ts` is what other programs may import.
+- `src/cli.ts` is the three commands, `collect`, `validate` and `units`. `src/index.ts` is what other programs may import.
 - `src/host-reading.ts` is the file format and its rules, as pure functions. `src/host-file.ts` opens a file, with the checks on its size and rights.
 - `src/hardware.ts` reads Linux, `src/collect-darwin.ts` reads macOS, and `src/gpu.ts` asks `nvidia-smi`. `src/collect.ts` puts them together and writes the file.
+- `src/units.ts` is the text of the systemd and launchd files, as pure functions. It imports only `functype`, so it can't run a program or write a file, and a test checks that.
 - `test/fixtures/host-reading/` holds the golden files. They are published with the package.
 
 ## Checks
@@ -32,7 +33,7 @@ It must pass on Node 24 and 26, on Linux and macOS. `.github/workflows/node.js.y
 
 ## Rules that keep the collector safe to run
 
-- **It opens no port and sends nothing.** It runs no shell, and runs each program by its full path.
+- **It opens no port and sends nothing.** It runs no shell, and runs each program by its full path. The printed units set no `PATH`, so one that is found by name could fail there.
 - **Only `functype` and `functype-log` are needed to run it.** A test fails on any other. Use Node's own modules for the rest.
 - **The answer goes to stdout, with `console.log`. Everything else goes through `log` in `src/log.ts`,** which writes `fleet-collect: …` to stderr at every level. Pass `log` one string: metadata would be printed before the text.
 - **What can't be read is null, with its reason in `missing`.** Never guess a value, and never put 0 for one that is not known.
