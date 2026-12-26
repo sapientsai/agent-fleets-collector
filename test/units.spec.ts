@@ -86,6 +86,18 @@ describe("the text of a unit", () => {
     for (const path of ["node", "cli.js", "Library/Logs/agent-fleets-collector.log", "box-a.json"])
       expect(text).toContain(`<string>/${odd}/${path}</string>`)
   })
+  it("names another disk only when one is given, after the file, with every sign kept", () => {
+    const more = { out: Option("/srv/box-a.json"), diskPath: Option(`/${ODD}`) }
+    expect(textOf("systemd", more)).toContain(
+      '"--watch" "--out" "/srv/box-a.json" "--disk-path" "/a b%%h$$HOME$${HOME}$$$$&amp;<c>d"\n',
+    )
+    expect(textOf("launchd", more)).toContain(`    <string>/srv/box-a.json</string>
+    <string>--disk-path</string>
+    <string>/a b%h$HOME\${HOME}$$&amp;amp;&lt;c&gt;d</string>
+  </array>`)
+    for (const kind of ["systemd", "launchd"] as const)
+      expect(textOf(kind, { diskPath: Option.none() })).toBe(textOf(kind))
+  })
   it.each(["systemd", "launchd"] as const)(
     "is refused for %s when a value could end its line or its quotes",
     (kind) => {
@@ -96,6 +108,7 @@ describe("the text of a unit", () => {
           [{ home: `/a${bad}b` }, "the path of the home folder"],
           [{ host: Option(`a${bad}b`) }, "--host"],
           [{ out: Option(`/a${bad}b`) }, "--out"],
+          [{ diskPath: Option(`/a${bad}b`) }, "--disk-path"],
         ] as const) {
           const why = unitText(kind, { ...BOX, ...more }).fold(
             (e) => e.message,
@@ -167,6 +180,18 @@ describe("fleet-collect units", () => {
       expect(readdirSync(home)).toEqual([])
     },
   )
+  it.each(["systemd", "launchd"] as const)("puts another disk's path in the text for %s", (kind) => {
+    const home = temp()
+    const got = run([`--${kind}`, "--host", "box-a", "--disk-path", `/${ODD}/`], home)
+    const more = {
+      node: process.execPath,
+      cli: resolve("src/cli.ts"),
+      home,
+      host: Option("box-a"),
+      diskPath: Option(`/${ODD}`),
+    }
+    expect([got.status, got.stdout]).toEqual([0, `${textOf(kind, more)}\n`])
+  })
   it("gives 2 and prints no text for a wrong command", () => {
     for (const [args, why] of [
       [[], "units takes one of --launchd and --systemd"],
@@ -179,6 +204,11 @@ describe("fleet-collect units", () => {
       [
         ["--launchd", "--host", "box-a", "--out", 'a"b.json'],
         "--out has a quote, a backslash or a control character in it, and a unit can't hold that",
+      ],
+      [["--systemd", "--host", "box-a", "--disk-path", "pool"], "--disk-path must be a full path, such as /srv"],
+      [
+        ["--systemd", "--host", "box-a", "--disk-path", '/a"b'],
+        "--disk-path has a quote, a backslash or a control character in it, and a unit can't hold that",
       ],
     ] as const)
       expect(run(args)).toEqual({ status: 2, stdout: "", stderr: `fleet-collect: ${why}\n` })

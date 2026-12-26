@@ -6,12 +6,13 @@
  * still written by hand, all of them. No Mac with an Intel processor and no Mac in a virtual machine has run it.
  */
 import { execFileSync } from "node:child_process"
+import { statSync } from "node:fs"
 import { cpus, hostname } from "node:os"
 
 import { type Either, Left, Option, Right, Try } from "functype"
 
 import { tried } from "./got"
-import { busyMeter, type Clock, type Cpu, type Hardware, type Ticks, type Use, useOf } from "./hardware"
+import { askedOf, busyMeter, type Clock, type Cpu, type Hardware, ROOT, type Ticks, type Use, useOf } from "./hardware"
 
 export type DarwinSource = {
   readonly host: () => string
@@ -19,6 +20,8 @@ export type DarwinSource = {
   readonly run: (program: string, args: ReadonlyArray<string>) => string
   /** The time that all processors together have counted. */
   readonly ticks: () => Ticks
+  /** Whether a path is on the system's own disk. Throws when it is not there. Left out, every path counts as so. */
+  readonly isOnRoot?: (path: string) => boolean
 }
 /** Node gives a list with nothing in it when it can't tell, and then both are 0. */
 export const ticksOver = (all: ReadonlyArray<Pick<ReturnType<typeof cpus>[number], "times">>): Ticks => ({
@@ -26,6 +29,11 @@ export const ticksOver = (all: ReadonlyArray<Pick<ReturnType<typeof cpus>[number
   idle: all.reduce((sum, { times }) => sum + times.idle, 0),
 })
 const LIMIT_MS = 2000
+/**
+ * The system is on two volumes: `/`, which is sealed, and this one, which holds all that can be written. A folder that somebody
+ * made to mount a pool on is on the second. So it is on another device than `/`, and yet on the system's own disk.
+ */
+const SYSTEM_VOLUMES = [ROOT, "/System/Volumes/Data"]
 const REAL: DarwinSource = {
   host: () => hostname().toLowerCase(),
   run: (program, args) =>
@@ -35,6 +43,10 @@ const REAL: DarwinSource = {
       ...{ stdio: ["ignore", "pipe", "ignore"], env: { LC_ALL: "C" } },
     }),
   ticks: () => ticksOver(cpus()),
+  isOnRoot: (path) => {
+    const { dev } = statSync(path)
+    return SYSTEM_VOLUMES.some((own) => statSync(own, { throwIfNoEntry: false })?.dev === dev)
+  },
 }
 /** The system's own message can hold a path, so only its code is told. */
 const whyFailed = (name: string, e: Error): Error => {
@@ -62,14 +74,14 @@ export const ramInVmStat = (text: string, totalBytes: number): Either<Error, Use
     ),
   )
 }
-/** Volumes share one disk there, and "Used" is of one volume only. So what is not free counts as used. */
+/** Volumes share one disk there, and "Used" is of one volume only. So what is not free counts as used. A name can hold spaces. */
 export const diskInDf = (text: string): Either<Error, Use> =>
-  Option(/^\S.*?\s(\d+)\s+(\d+)\s+(\d+)\s+\d+%\s+\/$/m.exec(text))
+  Option(/^\S.*?\s(\d+)\s+(\d+)\s+(\d+)\s+\d+%\s+\/.*$/m.exec(text))
     .toEither(() => new Error("df has no line for the root"))
     .flatMap(([, total, , free]) => useOf((Number(total) - Number(free)) * 1024, Number(total) * 1024))
 
-/** A reader that remembers one count of processor time, as the Linux one does. */
-export const darwinReader = (source: DarwinSource = REAL): ((at: number) => Hardware) => {
+/** A reader that remembers one count of processor time, and takes a `diskPath`, as the Linux one does. */
+export const darwinReader = (source: DarwinSource = REAL, diskPath = ROOT): ((at: number) => Hardware) => {
   const busy = busyMeter(() => {
     const { total, idle } = source.ticks()
     return [total, idle].every(Number.isSafeInteger) && total > 0
@@ -109,6 +121,14 @@ export const darwinReader = (source: DarwinSource = REAL): ((at: number) => Hard
         clock: tried(clock),
         busy: busy(at),
       }))
+    const df = (path: string): Either<Error, Use> => run("/bin/df", ["-k", "-P", path]).flatMap(diskInDf)
+    const disk = (): Either<Error, Use> =>
+      diskPath === ROOT
+        ? df(ROOT)
+        : askedOf(
+            () => source.isOnRoot?.(diskPath) ?? true,
+            (isOnRoot) => isOnRoot,
+          ).flatMap(() => df(diskPath))
     const isKnown = "value" in guest
     return {
       ...{ at, host: source.host(), guest },
@@ -118,7 +138,7 @@ export const darwinReader = (source: DarwinSource = REAL): ((at: number) => Hard
             count("hw.memsize").flatMap((total) => run("/usr/bin/vm_stat", []).flatMap((t) => ramInVmStat(t, total))),
           )
         : guest,
-      disk: isKnown ? tried(() => run("/bin/df", ["-k", "-P", "/"]).flatMap(diskInDf)) : guest,
+      disk: isKnown ? tried(disk) : guest,
     }
   }
 }

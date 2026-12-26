@@ -6,14 +6,15 @@
  * - How busy a processor is takes two readings, so only a reader that is asked again can say.
  * - Nothing here throws. What could not be read has its reason.
  */
-import { readFileSync, statfsSync } from "node:fs"
+import { readFileSync, statfsSync, statSync } from "node:fs"
 import { hostname } from "node:os"
 
-import { type Either, Left, None, Option, Ref, Right, Set, type Wire } from "functype"
+import { type Either, Left, None, Option, Ref, Right, Set, Try, type Wire } from "functype"
 
 import { attempt, type Got, tried, valueIn } from "./got"
 import type { GpuReading } from "./gpu"
-import { memoryBacked } from "./memory-backed"
+import { codeOf } from "./host-file"
+import { IN_MEMORY } from "./memory-backed"
 
 export type Use = { readonly usedBytes: number; readonly totalBytes: number }
 /** "max" is the top speed. "reported" is what the kernel says of it, which can be its base speed or its speed just then. */
@@ -36,7 +37,7 @@ export type Hardware = {
   readonly guest: Got<boolean>
   readonly cpu: Got<Cpu>
   readonly ram: Got<Use>
-  /** The filesystem that `/` is on, and no other. */
+  /** One filesystem: the one that `/` is on, or the one that the reader was told to ask about. */
   readonly disk: Got<Use>
   /** Nothing here reads it, because that takes a program. Whoever asks for both puts it in. */
   readonly gpu?: GpuReading
@@ -46,21 +47,26 @@ export type HardwareSource = {
   readonly platform: string
   readonly host: () => string
   readonly text: (path: string) => string
-  /** What `statfs` says of `/`, and the kind of filesystem when it is in memory. */
-  readonly root: () => Wire<{
+  /** What `statfs` says of a path, and the kind of filesystem when it is in memory. Throws when the path is not there. */
+  readonly root: (path: string) => Wire<{
     readonly blocks: number
     readonly bfree: number
     readonly bsize: number
     readonly memory: string | null
+    /** Whether the path is on the same device as `/`. Left out, it counts as so. For `/` itself nobody asks. */
+    readonly isOnRoot?: boolean
   }>
 }
+/** What is measured when nobody names another path. */
+export const ROOT = "/"
 const REAL: HardwareSource = {
   platform: process.platform,
   host: () => hostname().toLowerCase(),
   text: (path) => readFileSync(path, "utf8"),
-  root: () => {
-    const { blocks, bfree, bsize } = statfsSync("/")
-    return { blocks, bfree, bsize, memory: memoryBacked("/").orNull() }
+  root: (path) => {
+    const { blocks, bfree, bsize, type } = statfsSync(path)
+    const isOnRoot = path === ROOT || statSync(path).dev === statSync(ROOT).dev
+    return { blocks, bfree, bsize, memory: IN_MEMORY.get(type).orNull(), isOnRoot }
   },
 }
 
@@ -83,10 +89,35 @@ const ramIn = (meminfo: string): Either<Error, Use> => {
       .toEither(() => new Error(`/proc/meminfo has no ${name}`))
   return bytes("MemTotal").flatMap((total) => bytes("MemAvailable").flatMap((free) => useOf(total - free, total)))
 }
-const diskIn = ({ blocks, bfree, bsize, memory }: ReturnType<HardwareSource["root"]>): Either<Error, Use> =>
+type Asked = ReturnType<HardwareSource["root"]>
+const diskIn = (what: string, { blocks, bfree, bsize, memory }: Asked): Either<Error, Use> =>
   memory === null
     ? useOf((blocks - bfree) * bsize, blocks * bsize)
-    : Left(new Error(`/ is on ${memory}, which is memory and not disk`))
+    : Left(new Error(`${what} is on ${memory}, which is memory and not disk`))
+
+/** What a reason calls the path that the owner gave. The path itself is never in one: it can be too long, or hold odd signs. */
+const GIVEN = "the path given for the disk"
+/**
+ * What `ask` says of a path that the owner gave, once that is known to be on a filesystem of its own. A pool that is not mounted
+ * leaves an empty folder on the system's own disk, and that disk must not be told as the pool.
+ */
+export const askedOf = <T>(ask: () => T, isOnRoot: (asked: T) => boolean): Either<Error, T> =>
+  Try(ask)
+    .toEither(
+      (e) => new Error(codeOf(e) === "ENOENT" ? `${GIVEN} is not there` : `${GIVEN} can't be read (${codeOf(e)})`),
+    )
+    .flatMap((asked) =>
+      isOnRoot(asked)
+        ? Left<Error, T>(new Error(`${GIVEN} is on the system's own disk, so what belongs there may not be mounted`))
+        : Right<Error, T>(asked),
+    )
+const diskAt = (path: string, root: HardwareSource["root"]): Either<Error, Use> =>
+  path === ROOT
+    ? diskIn(ROOT, root(ROOT))
+    : askedOf(
+        () => root(path),
+        ({ isOnRoot }) => isOnRoot !== false,
+      ).flatMap((asked) => diskIn(GIVEN, asked))
 
 /** Every value of a field, one for each processor that has it. */
 const fieldsIn = (cpuinfo: string, name: string): ReadonlyArray<string> =>
@@ -191,8 +222,11 @@ export const busyMeter = (count: () => Either<Error, Ticks>): ((at: number) => C
   return (at) => tried(() => busy(at).map((b) => b.orNull()))
 }
 
-/** A reader that remembers one count of processor time, so from its second reading on it can say how busy that is. */
-export const hardwareReader = (source: HardwareSource = REAL): ((at: number) => Hardware) => {
+/**
+ * A reader that remembers one count of processor time, so from its second reading on it can say how busy that is. `diskPath` is a
+ * full path on the filesystem to measure. It is asked about anew each time, so one that is mounted late is found.
+ */
+export const hardwareReader = (source: HardwareSource = REAL, diskPath = ROOT): ((at: number) => Hardware) => {
   const busy = busyMeter(() => ticksIn(source.text("/proc/stat")))
   return (at) => {
     const guest = tried<boolean>(() =>
@@ -210,7 +244,7 @@ export const hardwareReader = (source: HardwareSource = REAL): ((at: number) => 
         })),
       ),
       ram: read(() => ramIn(source.text("/proc/meminfo"))),
-      disk: read(() => diskIn(source.root())),
+      disk: read(() => diskAt(diskPath, source.root)),
     }
   }
 }

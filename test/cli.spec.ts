@@ -76,12 +76,51 @@ describe("fleet-collect collect", () => {
       [["--watch", "--dry-run"], "--watch and --dry-run don't go together"],
       [["--host", "Box A"], "--host must be small letters"],
       [["--port", "80"], "Unknown option '--port'"],
+      [["--disk-path", "pool"], "--disk-path must be a full path"],
+      [["--disk-path", ""], "--disk-path must be a full path"],
+      [["--disk-path", "/a\u001b[2Jb"], "--disk-path has a control character in it"],
+      [["--disk-path", `/${"x".repeat(4096)}`], "--disk-path is over 4096 bytes"],
     ] as const) {
       const got = run(["collect", ...args], home)
       expect([got.status, got.stdout]).toEqual([2, ""])
       expect(got.stderr).toContain(why)
     }
     expect(readdirSync(home)).toEqual([])
+  })
+  it.runIf(isRead)("measures the disk of --disk-path, and says why when it can't", () => {
+    const reading = (...args: ReadonlyArray<string>): HostReading => {
+      const got = run(["collect", "--dry-run", "--host", "box-a", ...args])
+      expect([got.status, got.stderr]).toEqual([0, ""])
+      return hostReadingIn(JSON.parse(got.stdout), "box-a", Date.now()).orThrow()
+    }
+    const path = join(temp(), "x".repeat(200), "pool")
+    const { disk, missing } = reading("--disk-path", path)
+    expect([disk, missing.disk]).toEqual([null, "the path given for the disk is not there"])
+    // Made plain first, so this is `/` itself.
+    expect(reading("--disk-path", "/etc/..").disk!.totalBytes).toBe(reading().disk!.totalBytes)
+  })
+  it("goes on with --watch while a disk is absent, and has it once it is there", async () => {
+    const dir = temp()
+    const [path, pool] = [join(dir, "box-a.json"), join(dir, "pool")]
+    const program = `
+      import { statSync } from "node:fs"
+      import { Option, Right } from "functype"
+      import { collect, hardwareReader } from "./src/index.ts"
+      const root = (path) => (statSync(path), { blocks: 9, bfree: 1, bsize: 4096, memory: null, isOnRoot: false })
+      const source = { platform: "linux", host: () => "box-a", text: () => "", root }
+      const options = { host: Option("box-a"), out: Option.none(), hostsDir: ${JSON.stringify(dir)} }
+      const more = { watch: true, dryRun: false, everyMs: 100, allowed: (p) => Right(p) }
+      await collect({ ...options, ...more }, "linux", hardwareReader(source, ${JSON.stringify(pool)}))`
+    const p = spawn(process.execPath, [...TSX, "--input-type=module", "-e", program])
+    started.add(p)
+    await vi.waitUntil(() => existsSync(path), { timeout: 15_000, interval: 50 })
+    const first = read(path)
+    expect([first.disk, first.missing.disk]).toEqual([null, "the path given for the disk is not there"])
+    await vi.waitUntil(() => read(path).at > first.at, { timeout: 15_000, interval: 50 })
+    mkdirSync(pool)
+    await vi.waitUntil(() => read(path).disk !== null, { timeout: 15_000, interval: 50 })
+    expect(read(path).disk).toEqual({ usedBytes: 8 * 4096, totalBytes: 9 * 4096 })
+    expect(p.exitCode).toBeNull()
   })
   it("goes on with --watch until it is told to stop", async () => {
     const path = join(temp(), "box-a.json")
