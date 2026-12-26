@@ -182,8 +182,14 @@ describe("fleet-collect units", () => {
   )
   it.each(["systemd", "launchd"] as const)("puts another disk's path in the text for %s", (kind) => {
     const home = temp()
-    const got = run([`--${kind}`, "--disk-path", `/${ODD}/`], home)
-    const more = { node: process.execPath, cli: resolve("src/cli.ts"), home, diskPath: Option(`/${ODD}`) }
+    const got = run([`--${kind}`, "--host", "box-a", "--disk-path", `/${ODD}/`], home)
+    const more = {
+      node: process.execPath,
+      cli: resolve("src/cli.ts"),
+      home,
+      host: Option("box-a"),
+      diskPath: Option(`/${ODD}`),
+    }
     expect([got.status, got.stdout]).toEqual([0, `${textOf(kind, more)}\n`])
   })
   it("gives 2 and prints no text for a wrong command", () => {
@@ -199,9 +205,9 @@ describe("fleet-collect units", () => {
         ["--launchd", "--host", "box-a", "--out", 'a"b.json'],
         "--out has a quote, a backslash or a control character in it, and a unit can't hold that",
       ],
-      [["--systemd", "--disk-path", "pool"], "--disk-path must be a full path, such as /srv"],
+      [["--systemd", "--host", "box-a", "--disk-path", "pool"], "--disk-path must be a full path, such as /srv"],
       [
-        ["--systemd", "--disk-path", '/a"b'],
+        ["--systemd", "--host", "box-a", "--disk-path", '/a"b'],
         "--disk-path has a quote, a backslash or a control character in it, and a unit can't hold that",
       ],
     ] as const)
