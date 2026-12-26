@@ -20,6 +20,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           registry-url: "https://registry.npmjs.org"
+      # A version on npm can't be taken back, so a wrong tag stops here.
+      - name: Check that the tag is the version in package.json
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$version" ] || { echo "the tag is $GITHUB_REF_NAME, but package.json says $version"; exit 1; }
       - run: pnpm install --frozen-lockfile
       # Checks without fixing, so what is published is what was tagged.
       - run: pnpm run ci
