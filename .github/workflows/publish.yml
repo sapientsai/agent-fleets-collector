@@ -20,6 +20,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           registry-url: "https://registry.npmjs.org"
+      # A version on npm can't be taken back, so a wrong tag stops here.
+      - name: Check that the tag is the version in package.json
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$version" ] || { echo "the tag is $GITHUB_REF_NAME, but package.json says $version"; exit 1; }
       - run: pnpm install --frozen-lockfile
       # Checks without fixing, so what is published is what was tagged.
       - run: pnpm run ci
@@ -31,7 +36,7 @@ jobs:
           url="https://registry.npmjs.org/fleet-collector/-/fleet-collector-${GITHUB_REF_NAME#v}.tgz"
           for i in $(seq 20); do curl -fsIL "$url" > /dev/null && exit 0; sleep 15; done
           echo "not there after 5 minutes: $url"; exit 1
-      - uses: softprops/action-gh-release@v1
+      - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
         env:
