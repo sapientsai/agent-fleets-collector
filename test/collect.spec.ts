@@ -3,11 +3,12 @@
  * size is made up.
  */
 import { readdirSync } from "node:fs"
+import { join } from "node:path"
 
 import { Option, Right } from "functype"
 import { describe, expect, it, vi } from "vitest"
 
-import { collect, COLLECTOR, hostFor, nameHint, take } from "../src/collect"
+import { collect, COLLECTOR, hostFor, nameHint, readerFor, take } from "../src/collect"
 import { darwinReader, type DarwinSource, ticksOver } from "../src/collect-darwin"
 import { gpuReader, type GpuSource } from "../src/gpu"
 import { type Hardware, hardwareReader } from "../src/hardware"
@@ -212,6 +213,55 @@ describe("a Mac, from samples written by hand", () => {
     })(AT)
     const why = { why: "sysctl could not be asked (ENOENT)" }
     expect([none.guest, none.cpu, none.ram, none.disk]).toEqual([why, why, why, why])
+  })
+})
+
+describe("the disk of another path on a Mac", () => {
+  const POOL = "/Volumes/Big Pool"
+  const BIG = `Filesystem     1024-blocks      Used Available Capacity  Mounted on
+/dev/disk9s2    8000000000 100000000 6000000000     2%    /Volumes/Big Pool
+`
+  const big = { [`/bin/df -k -P ${POOL}`]: BIG }
+  const ownDisk = "the path given for the disk is on the system's own disk, so what belongs there may not be mounted"
+  it("is asked for by that path, whose name can hold spaces", () => {
+    const asked: string[] = []
+    const isOnRoot = (path: string) => (asked.push(path), false)
+    const h = darwinReader({ ...mac(big), isOnRoot }, POOL)(AT)
+    expect(h.disk).toEqual({ value: { usedBytes: 2_000_000_000 * 1024, totalBytes: 8_000_000_000 * 1024 } })
+    expect(asked).toEqual([POOL])
+    expect(darwinReader({ ...mac(big), isOnRoot })(AT).disk).toEqual(darwinReader(mac())(AT).disk)
+    expect(asked).toEqual([POOL])
+  })
+  it("is null with its reason when the path is absent, or not mounted, or nobody can say", () => {
+    const gone = (path: string): never => {
+      throw Object.assign(new Error(`ENOENT: made up, stat '${path}'`), { code: "ENOENT" })
+    }
+    for (const [more, why] of [
+      [{ isOnRoot: gone }, "the path given for the disk is not there"],
+      [{ isOnRoot: () => true }, ownDisk],
+      [{}, ownDisk],
+    ] as const) {
+      const h = darwinReader({ ...mac(big), ...more }, POOL)(AT)
+      expect(h.disk).toEqual({ why })
+      expect(h.ram).toHaveProperty("value")
+      const r = readingFrom(h, "orchard", BY)
+      expect(hostReadingIn(r, "orchard", AT).orThrow().missing.disk).toBe(why)
+    }
+  })
+})
+
+describe("the disk of another path on this machine", () => {
+  const isRead = process.platform === "linux" || process.platform === "darwin"
+  const diskOf = (path?: string) => readerFor(process.platform, path)(Date.now()).disk
+  // On a Mac this folder is on the second of the system's two volumes, and so on another device than `/`.
+  it.runIf(isRead)("is null for a folder on the system's own disk", () => {
+    expect(diskOf()).toHaveProperty("value")
+    expect(diskOf("/etc")).toEqual({
+      why: "the path given for the disk is on the system's own disk, so what belongs there may not be mounted",
+    })
+  })
+  it.runIf(isRead)("is null for a path that is not there, though a folder above it is", () => {
+    expect(diskOf(join(temp(), "pool"))).toEqual({ why: "the path given for the disk is not there" })
   })
 })
 

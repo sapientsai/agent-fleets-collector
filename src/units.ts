@@ -2,7 +2,7 @@
  * `fleet-collect units`: the text of a systemd unit or a launchd agent that keeps `collect --watch` running. Pure: it runs nothing
  * and writes nothing. Saving the text and starting it are its owner's own steps.
  */
-import { Either, Left, Option, Right } from "functype"
+import { Either, Left, None, Option, Right } from "functype"
 
 export type UnitKind = "launchd" | "systemd"
 export const SYSTEMD_UNIT = "fleet-collect.service"
@@ -17,6 +17,8 @@ export type UnitOptions = {
   readonly host: Option<string>
   /** By its full path. */
   readonly out: Option<string>
+  /** By its full path. Left out, the unit doesn't name one. */
+  readonly diskPath?: Option<string>
 }
 
 /** Neither kind of file can hold all of these as they are. So they are refused, and not told, since they could move a cursor. */
@@ -73,7 +75,10 @@ ${args.map((a) => `    <string>${xml(a)}</string>`).join("\n")}
 </plist>`
 
 /** The text of the file, or why there can't be one. */
-export const unitText = (kind: UnitKind, { node, cli, home, host, out }: UnitOptions): Either<Error, string> =>
+export const unitText = (
+  kind: UnitKind,
+  { node, cli, home, host, out, diskPath = None() }: UnitOptions,
+): Either<Error, string> =>
   Either.sequence([
     runnable(kind, node),
     plain("the path of this program", cli),
@@ -86,11 +91,16 @@ export const unitText = (kind: UnitKind, { node, cli, home, host, out }: UnitOpt
       "--out",
       out.getOrElse(() => ""),
     ),
+    plain(
+      "--disk-path",
+      diskPath.getOrElse(() => ""),
+    ),
   ]).map(() => {
     const args = [
       ...[cli, "collect", "--watch"],
       ...host.toArray().flatMap((h) => ["--host", h]),
       ...out.toArray().flatMap((o) => ["--out", o]),
+      ...diskPath.toArray().flatMap((d) => ["--disk-path", d]),
     ]
     return kind === "systemd" ? systemdText(node, args) : launchdText(home, [node, ...args])
   })

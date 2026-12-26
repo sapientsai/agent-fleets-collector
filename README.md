@@ -17,15 +17,28 @@ npx fleet-collector collect --watch       # write it every 10 seconds, until sto
 npx fleet-collector validate box-a.json   # say whether a file is good
 ```
 
-| Option          | What it does                                                                   |
-| --------------- | ------------------------------------------------------------------------------ |
-| `--out <file>`  | Where to write. Left out, it is `~/.local/state/fleet/hosts/<host>.json`       |
-| `--host <name>` | The machine's name in the file. Left out, it is its own name, in small letters |
+| Option               | What it does                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `--out <file>`       | Where to write. Left out, it is `~/.local/state/fleet/hosts/<host>.json`                 |
+| `--host <name>`      | The machine's name in the file. Left out, it is its own name, in small letters           |
+| `--disk-path <path>` | Measure the filesystem that holds this full path. Left out, it is the one that holds `/` |
 
 - **Give `--host` when the machine's own name ends in `.local` or `.localdomain`,** as a Mac's often does. A warning on stderr says so.
 - **`units --systemd` or `units --launchd`** prints a file that keeps it running. See "Keep it running" below.
 - **Exit code:** 0 when it went well, 1 when `validate` refuses a file, 2 when something is wrong with the command.
 - **The file is for its owner alone** (mode 600), and is swapped in whole, so nobody reads half of one. Keep those rights when you copy it: `rsync -p` does.
+
+## Measure another disk
+
+On a storage box, the system is often on a small partition, and the data on a large pool that is mounted elsewhere. Name the pool, and `disk` is about that:
+
+```bash
+npx fleet-collector collect --dry-run --disk-path /volume1
+```
+
+- **A pool that is not mounted is never mistaken for the small partition.** `disk` is null while the path is not there, or is on the system's own disk. `missing` then says why.
+- **It is asked about anew for each reading,** so with `--watch` a pool that is mounted late shows up by itself.
+- **It must be a full path.** `units` takes it too, and puts it in the file that it prints.
 
 ## Keep it running
 
@@ -50,7 +63,7 @@ fleet-collect units --launchd --host box-a > ~/Library/LaunchAgents/io.github.sa
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.sapientsai.agent-fleets-collector.plist
 ```
 
-- **`--host` and `--out` go into the file.** A path in it can't have a double quote, a backslash or a control character.
+- **`--host`, `--out` and `--disk-path` go into the file.** A path in it can't have a double quote, a backslash or a control character.
 - **The file names Node and this program by their full paths.** Make it again after you update or move either.
 - **It sets no `PATH`,** because every program that it runs has a full path.
 - **On a Mac it runs while you are logged in,** and its warnings go to `~/Library/Logs/agent-fleets-collector.log`. On Linux, read them with `journalctl --user -u fleet-collect.service`.
@@ -60,7 +73,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.sapientsai.age
 
 | System | From                                                              | Graphics cards |
 | ------ | ----------------------------------------------------------------- | -------------- |
-| Linux  | `/proc`, `/sys` and the size of the filesystem that `/` is on     | `nvidia-smi`   |
+| Linux  | `/proc`, `/sys` and the size of one filesystem                    | `nvidia-smi`   |
 | macOS  | `sysctl`, `vm_stat`, `df`, and Node's own count of processor time | Not read       |
 | Others | Nothing. Each part is null, with the reason                       | Not read       |
 
@@ -102,6 +115,7 @@ Programs are run by their full paths, never through `PATH`.
 ```
 
 - **Every key must be there, and no other.** `guest`, `cpu`, `ram`, `disk`, `gpu`, all in `cpu` but `threads`, and all in a card may be null. Each null has its reason in `missing`, such as `"cpu.model"`.
+- **`disk` is one filesystem:** the one that holds `/`, unless the machine's owner named another with `--disk-path`. The reading does not say which.
 - **Times** are milliseconds since 1970, UTC. `at` may be at most 5 minutes ahead of the reader's clock.
 - **`clockBasis`** is `max` for the top speed, and `reported` for what the system says of it, which can be the speed just then.
 - **A text** has 1 to 128 characters and no slash. A reason may have 200.

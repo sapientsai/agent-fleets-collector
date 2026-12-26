@@ -4,6 +4,7 @@ import { hostname } from "node:os"
 import { describe, expect, it } from "vitest"
 
 import { type Hardware, hardwareReader, type HardwareSource, readHardware } from "../src/hardware"
+import { hostReadingIn, readingFrom } from "../src/host-reading"
 
 const AT = 1_770_000_000_000
 const MEMINFO = `MemTotal:       16000000 kB
@@ -66,6 +67,65 @@ describe("what the memory and disk hold", () => {
       expect(h.disk).toEqual({ why: expect.stringContaining(why) as string })
       expect(h.ram).toHaveProperty("value")
     }
+  })
+})
+
+describe("the disk of another path", () => {
+  const POOL = "/srv/pool"
+  const fails = (code: string, path: string): never => {
+    throw Object.assign(new Error(`${code}: made up, statfs '${path}'`), { code })
+  }
+  const apart = { blocks: 9000, bfree: 1000, bsize: 4096, memory: null, isOnRoot: false }
+  const diskOf = (root: HardwareSource["root"], path = POOL) => hardwareReader(from({}, { root }), path)(AT)
+  /** The reading as the file has it, which must pass whatever the path is. */
+  const reasonOf = (h: Hardware): string | undefined => {
+    const by = { name: "agent-fleets-collector", version: "0.0.0", platform: "linux" }
+    const r = readingFrom(h, "press-shop", by)
+    return hostReadingIn(JSON.parse(JSON.stringify(r)), "press-shop", AT).orThrow().missing.disk
+  }
+  const REASONS = [
+    [(path: string) => fails("ENOENT", path), "the path given for the disk is not there"],
+    [(path: string) => fails("EACCES", path), "the path given for the disk can't be read (EACCES)"],
+    [
+      () => ({ ...apart, isOnRoot: true }),
+      "the path given for the disk is on the system's own disk, so what belongs there may not be mounted",
+    ],
+    [() => ({ ...apart, memory: "tmpfs" }), "the path given for the disk is on tmpfs, which is memory and not disk"],
+  ] as const
+
+  it("is asked for by that path, and by `/` when none is given", () => {
+    const asked: string[] = []
+    const root = (path: string) => (asked.push(path), apart)
+    expect(diskOf(root).disk).toEqual({ value: { usedBytes: 8000 * 4096, totalBytes: 9000 * 4096 } })
+    hardwareReader(from({}, { root }))(AT)
+    readHardware(AT, from({}, { root }))
+    expect(asked).toEqual([POOL, "/", "/"])
+  })
+  it("is null with its reason when the path is absent, not mounted or in memory, and the rest is still read", () => {
+    for (const [root, why] of REASONS) {
+      const h = diskOf(root)
+      expect([h.disk, reasonOf(h)]).toEqual([{ why }, why])
+      expect([h.cpu, h.ram].every((got) => "value" in got)).toBe(true)
+    }
+  })
+  it("is null when the source doesn't say which device it is on", () => {
+    const { isOnRoot: _, ...silent } = apart
+    expect(diskOf(() => silent).disk).toEqual({ why: REASONS[2][1] })
+  })
+  it("has the same reason for a path of 4,096 bytes with odd signs in it", () => {
+    const start = "/a b%$'\"\\<é>/"
+    const path = start + "x".repeat(4096 - Buffer.byteLength(start))
+    expect(Buffer.byteLength(path)).toBe(4096)
+    for (const [root, why] of REASONS) expect(reasonOf(diskOf(root, path))).toBe(why)
+  })
+  it("is looked for anew each time", () => {
+    let isMounted = false
+    const read = hardwareReader(from({}, { root: () => ({ ...apart, isOnRoot: !isMounted }) }), POOL)
+    expect(read(AT).disk).toHaveProperty("why")
+    isMounted = true
+    expect(read(AT + 1000).disk).toHaveProperty("value")
+    isMounted = false
+    expect(read(AT + 2000).disk).toHaveProperty("why")
   })
 })
 

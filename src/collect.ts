@@ -11,7 +11,7 @@ import { type Either, Left, Option, Right } from "functype"
 import { darwinReader } from "./collect-darwin"
 import { valueIn } from "./got"
 import { gpuReader, type GpuReading } from "./gpu"
-import { type Hardware, hardwareReader } from "./hardware"
+import { type Hardware, hardwareReader, ROOT } from "./hardware"
 import { HOST, type HostReading, hostReadingIn, readingFrom } from "./host-reading"
 import { log } from "./log"
 import { makePrivateDir } from "./private-dir"
@@ -26,8 +26,12 @@ export const COLLECTOR = { name: "agent-fleets-collector", version } as const
 const APART_MS = 500
 
 export type Reader = (at: number) => Hardware
-/** Anything but Linux and macOS gets the Linux reader, which reads nothing there and says so. */
-export const readerFor = (platform: string): Reader => (platform === "darwin" ? darwinReader() : hardwareReader())
+/**
+ * Anything but Linux and macOS gets the Linux reader, which reads nothing there and says so. `diskPath` is a full path on the
+ * filesystem that is told as the disk.
+ */
+export const readerFor = (platform: string, diskPath = ROOT): Reader =>
+  platform === "darwin" ? darwinReader(undefined, diskPath) : hardwareReader(undefined, diskPath)
 
 /** The name to write under: the one that was given, or else the machine's own. */
 export const hostFor = (given: Option<string>, own: string): Either<Error, string> =>
