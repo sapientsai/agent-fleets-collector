@@ -8,7 +8,7 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
       id-token: write # npm trusted publishing, so there is no token to keep
@@ -31,11 +31,12 @@ jobs:
       - run: npm pack --dry-run
       - run: npm publish --provenance --access public
       # npm lists a version before its file is there, so a publish that went well is no proof.
+      # 0.2.0 took more than 5 minutes.
       - name: Check that the published file can be downloaded
         run: |
           url="https://registry.npmjs.org/fleet-collector/-/fleet-collector-${GITHUB_REF_NAME#v}.tgz"
-          for i in $(seq 20); do curl -fsIL "$url" > /dev/null && exit 0; sleep 15; done
-          echo "not there after 5 minutes: $url"; exit 1
+          for i in $(seq 80); do curl -fsIL "$url" > /dev/null && exit 0; sleep 15; done
+          echo "not there after 20 minutes: $url"; exit 1
       - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
