@@ -46,7 +46,7 @@ Other programs read these files, so version 1 stays as it is. A key that is adde
 
 ## Code
 
-- **Lint is part of the check, and one warning fails it.** `eslint.config.mjs` uses `ts-builds/eslint-functype`. It covers all of the code: never exempt a file or a folder, and never add an `eslint-disable`.
+- **Lint is part of the check, and one warning fails it.** `oxlint.config.ts` uses `ts-builds/oxlint-functype`. It covers all of the code: never exempt a file or a folder, and never add a disable comment.
 - **functype:** use `Option` for a value that may be absent, `Either` for an answer that may be refused, and `Try` around what may throw. Return a `Left`; don't throw.
 - **A shape that goes into a file keeps its nulls,** with its type in `Wire<…>`. Code that decides something from a missing value uses `Option`.
 - **`type`, not `interface`.** No `any`. All data is `readonly`.
