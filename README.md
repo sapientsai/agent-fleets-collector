@@ -93,7 +93,7 @@ Programs are run by their full paths, never through `PATH`.
   "hostReadingVersion": 1,
   "host": "box-a",
   "at": 1798000000000,
-  "collector": { "name": "agent-fleets-collector", "version": "0.1.0", "platform": "linux" },
+  "collector": { "name": "agent-fleets-collector", "version": "0.2.0", "platform": "linux" },
   "guest": false,
   "cpu": {
     "threads": 16,

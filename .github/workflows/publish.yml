@@ -31,7 +31,7 @@ jobs:
           url="https://registry.npmjs.org/fleet-collector/-/fleet-collector-${GITHUB_REF_NAME#v}.tgz"
           for i in $(seq 20); do curl -fsIL "$url" > /dev/null && exit 0; sleep 15; done
           echo "not there after 5 minutes: $url"; exit 1
-      - uses: softprops/action-gh-release@v1
+      - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
         env:
