@@ -38,6 +38,7 @@ npx fleet-collector collect --dry-run --disk-path /volume1
 
 - **A pool that is not mounted is never mistaken for the small partition.** `disk` is null while the path is not there, or is on the system's own disk. `missing` then says why.
 - **It is asked about anew for each reading,** so with `--watch` a pool that is mounted late shows up by itself.
+- **Name a disk of this machine, not a network mount.** One that hangs can hold up every reading.
 - **It must be a full path.** `units` takes it too, and puts it in the file that it prints.
 
 ## Keep it running
