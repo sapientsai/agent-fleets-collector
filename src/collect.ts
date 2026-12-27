@@ -2,12 +2,13 @@
  * `fleet-collect collect`: this machine's own hardware, written to `hosts/<host>.json` for a board to read. It opens no port and sends
  * nothing. Bringing the file to another machine is its owner's own step.
  */
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { renameSync, rmSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 
 import { type Either, Left, Option, Right } from "functype"
 
+import { version } from "../package.json" with { type: "json" }
 import { darwinReader } from "./collect-darwin"
 import { valueIn } from "./got"
 import { gpuReader, type GpuReading } from "./gpu"
@@ -17,10 +18,10 @@ import { log } from "./log"
 import { makePrivateDir } from "./private-dir"
 
 export const COLLECT_EVERY_MS = 10_000
-const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
-  readonly version: string
-}
-/** This package. A reading holds no slash, so a name with a scope in front would not do. */
+/**
+ * This package. The build puts the version in, so what is built reads no file for it and can go into another program. A reading
+ * holds no slash, so a name with a scope in front would not do.
+ */
 export const COLLECTOR = { name: "agent-fleets-collector", version } as const
 /** How far apart the two readings are that say how busy the processor is. */
 const APART_MS = 500

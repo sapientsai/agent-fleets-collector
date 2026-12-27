@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+- **Changed:** the build puts the version in. Before, `package.json` was read when the program started, so a program that this package was built into told its own version, or could not start.
+
 ## 0.2.0, 2026-12-26
 
 - **Added:** `--disk-path <path>`, for `collect` and `units`, measures the filesystem that holds that path. Left out, it is the one that holds `/`, as before. From code, it is the second argument of `readerFor`, `hardwareReader` and `darwinReader`.
