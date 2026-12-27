@@ -78,4 +78,4 @@ npm version patch   # or minor. It changes package.json, commits, and makes the 
 git push --follow-tags
 ```
 
-`publish.yml` runs the check, publishes with npm's trusted publishing and provenance, so no token is kept, and then makes a GitHub release. The version in each reading comes from `package.json`.
+`publish.yml` runs the check, publishes with npm's trusted publishing and provenance, so no token is kept, and then makes a GitHub release. The version in each reading comes from `package.json`, and the build puts it in.
